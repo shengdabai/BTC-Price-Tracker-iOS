@@ -1,168 +1,42 @@
-# BTC Price Tracker iOS App
+# BTC Price Tracker for iOS
 
-## 项目简介
+这是一个比特币价格追踪器的 SwiftUI 原型。iOS 源码支持查看美元（USD）和人民币（CNY）报价、手动刷新，以及用最近的采样绘制价格曲线。仓库还提供了一个不联网的网页演示，不需要安装 Xcode。
 
-这是一个iOS应用，用于实时追踪比特币(BTC)价格，同时显示美元(USD)和人民币(CNY)价格，并提供动态价格曲线图。
+## 先试网页演示
 
-## 功能特性
+从 GitHub 下载并解压仓库，或克隆仓库。用浏览器打开根目录的 [`index.html`](index.html)，切换 USD/CNY，再点刷新，查看两种币种的界面和价格显示。
 
-### 🚀 核心功能
-- **实时价格查询**: 每30秒自动更新BTC最新价格
-- **双币种显示**: 同时显示USD和CNY价格
-- **动态图表**: 实时价格曲线图，支持USD/CNY切换
-- **价格统计**: 显示最高价、最低价、平均价
-- **手动刷新**: 支持下拉刷新和按钮刷新
+网页使用预设价格和模拟波动。图形与最高价、最低价、平均价也是演示内容，不从实际行情计算。网页不向 CoinGecko 请求数据。
 
-### 📱 用户界面
-- **现代化设计**: 采用SwiftUI构建，界面简洁美观
-- **响应式布局**: 支持iPhone和iPad
-- **实时动画**: 刷新动画和数据更新动画
-- **错误处理**: 友好的错误提示和处理
+## 查看 iOS 源码
 
-### 📊 数据可视化
-- **价格曲线图**: 使用Swift Charts框架
-- **历史数据**: 保存最近100个价格点
-- **统计信息**: 实时计算价格统计数据
-- **货币切换**: 图表支持USD/CNY价格切换
+[`Package.swift`](Package.swift) 声明 Swift tools 5.9、iOS 16 最低版本及一个可执行目标。仓库包含 Swift package 和 SwiftUI 源码，不包含 `.xcodeproj` 或 `.xcworkspace`。模拟器运行、真机签名和安装不在下列离线测试的验证范围内。
 
-## 技术架构
+| 文件 | 从这里了解 |
+| --- | --- |
+| [`BTCPriceTrackerApp.swift`](BTCPriceTracker/BTCPriceTrackerApp.swift) | SwiftUI 应用入口 |
+| [`ContentView.swift`](BTCPriceTracker/ContentView.swift) | 报价、刷新和错误提示 |
+| [`BTCPriceService.swift`](BTCPriceTracker/BTCPriceService.swift) | 通过 CoinGecko 获取 USD/CNY 报价，最多保留 100 个内存采样点 |
+| [`PriceChartView.swift`](BTCPriceTracker/PriceChartView.swift) | 用本次运行的采样绘制曲线和计算统计值 |
 
-### 🛠 技术栈
-- **开发语言**: Swift 5.0+
-- **UI框架**: SwiftUI
-- **图表库**: Swift Charts
-- **网络请求**: URLSession + Combine
-- **数据源**: CoinGecko API
-- **最低版本**: iOS 16.0+
+原生应用启动时取价，也支持手动刷新。定时器运行时每 30 秒发起轮询，不是实时行情推送。请求使用 CoinGecko 的公开报价接口，当前实现不附 API key；实际可用性取决于网络和服务端限制。内存中的采样不会保存为跨启动的历史记录。
 
-### 🏗 项目结构
-```
-BTCPriceTracker/
-├── BTCPriceTrackerApp.swift     # 应用入口
-├── ContentView.swift            # 主界面
-├── BTCPriceService.swift        # 价格数据服务
-├── PriceChartView.swift         # 价格图表组件
-├── Assets.xcassets/             # 应用资源
-└── Preview Content/             # 预览资源
+## 离线验证
+
+在仓库根目录运行网页逻辑测试。它用模拟 DOM 检查币种切换，不渲染网页：
+
+```bash
+node --test tests/web.test.cjs
 ```
 
-### 🔧 核心组件
+在有 Apple Combine 和 Swift 工具链的 macOS 上，可将价格服务和测试驱动编译到临时目录。测试用 `URLProtocol` 返回模拟响应，覆盖正常报价、异常响应、请求失败、重叠刷新和历史记录上限：
 
-#### BTCPriceService
-- 负责API数据获取和管理
-- 实现定时更新机制
-- 提供价格格式化功能
-- 管理历史价格数据
-
-#### PriceChartView
-- 使用Swift Charts绘制价格曲线
-- 支持USD/CNY货币切换
-- 显示价格统计信息
-- 响应式图表布局
-
-#### ContentView
-- 主界面布局和交互
-- 集成所有子组件
-- 处理用户操作和状态管理
-
-## API接口
-
-### 数据源
-- **API提供商**: CoinGecko
-- **接口地址**: `https://api.coingecko.com/api/v3/simple/price`
-- **查询参数**: `ids=bitcoin&vs_currencies=usd,cny`
-- **更新频率**: 30秒
-- **免费额度**: 无需API Key，有请求限制
-
-### 数据格式
-```json
-{
-  "bitcoin": {
-    "usd": 45000.0,
-    "cny": 320000.0
-  }
-}
+```bash
+test_dir="$(mktemp -d)" &&
+  swiftc BTCPriceTracker/BTCPriceService.swift tests/main.swift -o "$test_dir/btc-service-tests" &&
+  "$test_dir/btc-service-tests"
 ```
 
-## 安装和运行
+离线测试不验证 CoinGecko 的在线可用性。另有 [`test_api.swift`](test_api.swift) 会发出真实报价请求，不是离线测试。
 
-### 系统要求
-- macOS 13.0+ (开发环境)
-- Xcode 14.0+
-- iOS 16.0+ (运行设备)
-
-### 运行步骤
-1. 打开Xcode
-2. 选择 "Open a project or file"
-3. 导航到项目文件夹，选择 `BTCPriceTracker.xcodeproj`
-4. 选择目标设备或模拟器
-5. 点击运行按钮 (⌘+R)
-
-### 构建配置
-- **Bundle Identifier**: `com.example.BTCPriceTracker`
-- **Deployment Target**: iOS 16.0
-- **Swift Version**: 5.0
-- **支持设备**: iPhone, iPad
-
-## 使用说明
-
-### 主要操作
-1. **查看实时价格**: 应用启动后自动获取最新价格
-2. **刷新数据**: 点击右上角刷新按钮或下拉刷新
-3. **查看图表**: 滚动到图表区域查看价格走势
-4. **切换货币**: 在图表上方选择USD或CNY
-5. **查看统计**: 图表下方显示价格统计信息
-
-### 功能说明
-- **自动更新**: 应用会每30秒自动获取最新价格
-- **离线提示**: 网络异常时会显示错误提示
-- **数据缓存**: 保留最近100个价格点用于图表显示
-- **格式化显示**: 价格按照对应货币格式显示
-
-## 测试和验证
-
-### 功能测试
-- [x] 应用启动和界面加载
-- [x] 实时价格获取和显示
-- [x] 价格图表绘制和交互
-- [x] 货币切换功能
-- [x] 手动刷新功能
-- [x] 错误处理和提示
-- [x] 自动更新机制
-
-### 性能测试
-- [x] 内存使用优化
-- [x] 网络请求效率
-- [x] 界面响应速度
-- [x] 数据更新流畅度
-
-## 开发说明
-
-### 代码规范
-- 使用Swift官方代码规范
-- 函数和类添加中文注释
-- 重要逻辑添加英文行内注释
-- 遵循MVVM架构模式
-
-### 扩展功能
-可以考虑添加的功能：
-- 价格预警功能
-- 更多加密货币支持
-- 历史价格数据持久化
-- 价格变化推送通知
-- 深色模式支持
-- 多语言支持
-
-### 注意事项
-- API请求有频率限制，避免过于频繁的请求
-- 网络异常时需要适当的错误处理
-- 价格数据仅供参考，不构成投资建议
-- 确保应用在不同设备尺寸上的兼容性
-
-## 许可证
-
-本项目仅供学习和演示使用。
-
----
-
-**注意**: 本应用显示的价格数据仅供参考，不构成任何投资建议。投资有风险，请谨慎决策。
+本项目仅供学习和演示。显示的价格不构成投资建议。
